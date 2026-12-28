@@ -37,6 +37,9 @@ msg "Installer SHA-256: $(sha256sum /root/coolify-install.sh | awk '{print $1}')
 
 msg "Installing Docker and Coolify (this downloads several images; expect 5 to 10 minutes)"
 log=/root/coolify-install.out
+# The installer names Coolify's SSH key after $USER, and Coolify expects the key of root. A sudo session may
+# keep the login user's name, so set the root identity explicitly.
+export USER=root LOGNAME=root HOME=/root
 set +e
 ROOT_USERNAME="$COOLIFY_ADMIN_NAME" ROOT_USER_EMAIL="$COOLIFY_ADMIN_EMAIL" ROOT_USER_PASSWORD="$COOLIFY_ADMIN_PASS" \
   bash /root/coolify-install.sh 2>&1 | tee "$log"
@@ -60,5 +63,10 @@ for _ in $(seq 1 30); do
   sleep 2
 done
 [[ "$code" == "200" ]] || fail "The Coolify dashboard did not answer on port 8000 (HTTP ${code}). Try: docker logs coolify"
-[[ -f /data/coolify/ssh/keys/id.root@host.docker.internal ]] || fail "Coolify's localhost SSH key was not found."
+key=/data/coolify/ssh/keys/id.root@host.docker.internal
+if [[ ! -f "$key" ]]; then
+  echo "--- /data/coolify/ssh/keys ---" >&2
+  ls -la /data/coolify/ssh/keys >&2 || true
+  fail "Coolify's localhost SSH key was not found at ${key}."
+fi
 msg "Coolify is running"

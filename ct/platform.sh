@@ -35,14 +35,23 @@ done
 check_ip_free "$PLATFORM_CONTROL_IP"
 check_ip_free "$PLATFORM_APPS_IP"
 
+# Storage first, so the prompts can show what is really available.
+VM_STORAGE="${HS_VM_STORAGE:-$(pick_storage images "VM disk storage")}"
+free_kb="$(pvesm status -storage "$VM_STORAGE" 2>/dev/null | awk 'NR>1 {print $6}')"
+free_gb=""
+[[ "$free_kb" =~ ^[0-9]+$ ]] && free_gb=$((free_kb / 1024 / 1024))
+avail_mb="$(awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo)"
+total_mb="$(awk '/MemTotal/ {print int($2 / 1024)}' /proc/meminfo)"
+host_cores="$(nproc)"
+
 CONTROL_RAM="${PLATFORM_CONTROL_RAM:-}"
 APPS_CPU="${PLATFORM_APPS_CPU:-}"
 APPS_RAM="${PLATFORM_APPS_RAM:-}"
 APPS_DISK="${PLATFORM_APPS_DISK:-}"
-prompt CONTROL_RAM "Control VM memory" "Memory for the Coolify control VM, in MB (Coolify needs at least 2048):" "3072"
-prompt APPS_CPU "Apps VM CPUs" "CPU cores for the apps VM:" "4"
-prompt APPS_RAM "Apps VM memory" "Memory for the apps VM, in MB (builds and containers run here):" "6144"
-prompt APPS_DISK "Apps VM disk" "Disk size for the apps VM, in GB (images, volumes and logs live here):" "80"
+prompt CONTROL_RAM "Control VM memory" "Memory for the Coolify control VM, in MB (3072 = 3 GB; Coolify needs at least 2048). This host has about ${avail_mb} MB free:" "3072"
+prompt APPS_CPU "Apps VM CPUs" "CPU cores for the apps VM (this host has ${host_cores}):" "4"
+prompt APPS_RAM "Apps VM memory" "Memory for the apps VM, in MB (6144 = 6 GB; builds and containers run here):" "6144"
+prompt APPS_DISK "Apps VM disk" "Disk size for the apps VM, in GB (80 = 80 GB; images, volumes and logs live here). Storage '${VM_STORAGE}' has about ${free_gb:-?} GB free:" "80"
 for v in CONTROL_RAM APPS_CPU APPS_RAM APPS_DISK; do
   [[ "${!v}" =~ ^[0-9]+$ ]] || die "$v must be a number."
 done
@@ -52,6 +61,20 @@ done
 ((APPS_DISK >= 20)) || die "The apps VM needs at least 20 GB."
 CONTROL_DISK="${PLATFORM_CONTROL_DISK:-30}"
 CONTROL_CPU=2
+
+# Refuse sizes the host cannot satisfy (set HS_ALLOW_OVERCOMMIT=1 to override on purpose).
+if [[ "${HS_ALLOW_OVERCOMMIT:-0}" != "1" ]]; then
+  ((CONTROL_RAM + APPS_RAM + 2048 <= total_mb)) ||
+    die "The VMs ask for $((CONTROL_RAM + APPS_RAM)) MB of memory, but this host has ${total_mb} MB in total and Proxmox needs about 2 GB. Memory is in MB (6144 = 6 GB)."
+  ((APPS_CPU <= host_cores)) || die "The apps VM asks for ${APPS_CPU} CPUs but this host has ${host_cores}."
+  if [[ -n "$free_gb" ]]; then
+    ((CONTROL_DISK + APPS_DISK + 2 <= free_gb)) ||
+      die "The VMs need $((CONTROL_DISK + APPS_DISK)) GB of disk, but storage '$VM_STORAGE' has only ${free_gb} GB free. Disk is in GB (80 = 80 GB)."
+  fi
+fi
+if ((CONTROL_RAM + APPS_RAM + 1024 > avail_mb)); then
+  msg_warn "The VMs ask for $((CONTROL_RAM + APPS_RAM)) MB but only about ${avail_mb} MB is free right now; other guests may be using the rest."
+fi
 
 COOLIFY_ADMIN_NAME="${COOLIFY_ADMIN_NAME:-}"
 COOLIFY_ADMIN_EMAIL="${COOLIFY_ADMIN_EMAIL:-}"
@@ -71,18 +94,6 @@ fi
 valid_email "$COOLIFY_ADMIN_EMAIL" || die "A valid email address is required for the Coolify admin."
 valid_coolify_password "$COOLIFY_ADMIN_PASS" ||
   die "Password must be 12 to 128 characters with upper and lower case, a digit and a symbol, and no quotes, backslashes, backticks, \$ or spaces."
-
-# Resource headroom (warnings only: VM memory is allocated lazily and disks are usually thin).
-avail_mb="$(awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo)"
-if ((CONTROL_RAM + APPS_RAM + 1024 > avail_mb)); then
-  msg_warn "The VMs ask for $((CONTROL_RAM + APPS_RAM)) MB but the host has about ${avail_mb} MB available. Lower the memory, or expect swapping."
-fi
-
-VM_STORAGE="${HS_VM_STORAGE:-$(pick_storage images "VM disk storage")}"
-free_kb="$(pvesm status -storage "$VM_STORAGE" 2>/dev/null | awk 'NR>1 {print $6}')"
-if [[ "$free_kb" =~ ^[0-9]+$ ]] && ((free_kb / 1024 / 1024 < CONTROL_DISK + APPS_DISK + 2)); then
-  msg_warn "Storage '$VM_STORAGE' has about $((free_kb / 1024 / 1024)) GB free; the VMs total $((CONTROL_DISK + APPS_DISK)) GB."
-fi
 
 conf_set PLATFORM_CONTROL_IP "$PLATFORM_CONTROL_IP"
 conf_set PLATFORM_APPS_IP "$PLATFORM_APPS_IP"

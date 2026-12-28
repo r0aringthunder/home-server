@@ -72,7 +72,7 @@ vm_ssh() { # ip command...
   local ip="$1"
   shift
   # shellcheck disable=SC2029  # the command is meant to be built on this side
-  ssh "${VM_SSH_OPTS[@]}" "${VM_USER}@${ip}" "$@"
+  LC_ALL=C.UTF-8 LANG=C.UTF-8 ssh "${VM_SSH_OPTS[@]}" "${VM_USER}@${ip}" "$@"
 }
 
 vm_wait_ssh() { # ip
