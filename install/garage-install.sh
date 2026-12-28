@@ -42,8 +42,10 @@ install -d -o root -g garage -m 0750 /etc/garage
 ( umask 077
   openssl rand -hex 32 >/etc/garage/rpc_secret
   openssl rand -base64 32 >/etc/garage/admin_token )
-chown root:garage /etc/garage/rpc_secret /etc/garage/admin_token
-chmod 640 /etc/garage/rpc_secret /etc/garage/admin_token
+# Garage refuses secret files that are not exactly mode 0600 (group access counts as "world-readable").
+# The daemon runs as the garage user and owns them; root (the CLI) can always read them.
+chown garage:garage /etc/garage/rpc_secret /etc/garage/admin_token
+chmod 600 /etc/garage/rpc_secret /etc/garage/admin_token
 
 cat >/etc/garage/garage.toml <<'EOF'
 metadata_dir = "/var/lib/garage/meta"
