@@ -47,6 +47,7 @@ echo
 published=0
 if [[ -n "${ID_EDGE:-}" ]] && running "$ID_EDGE"; then
   msg_info "Adding ${UI_HOST} to the edge container"
+  # shellcheck disable=SC2016  # $1/$2 must expand inside the container's shell, not here
   pct exec "$ID_EDGE" -- bash -c '
     grep -qF -- "$1 " /etc/home-server/services.conf || printf "%s %s\n" "$1" "$2" >>/etc/home-server/services.conf
     /usr/local/sbin/home-sync' _ "$UI_HOST" "http://${GARAGE_IP}:3909"
