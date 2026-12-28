@@ -114,8 +114,10 @@ vm_run_installer "$PLATFORM_CONTROL_IP" platform-control-install.sh "$envf"
 conf_set ID_PLATFORM_CONTROL "$CONTROL_ID"
 
 # Coolify's own SSH key for managing servers; the apps VM must trust it.
-COOLIFY_PUBKEY="$(vm_ssh "$PLATFORM_CONTROL_IP" 'sudo ssh-keygen -y -f /data/coolify/ssh/keys/id.root@host.docker.internal' </dev/null)"
-[[ "$COOLIFY_PUBKEY" =~ ^ssh-ed25519\  ]] || die "Could not read Coolify's SSH public key from the control VM."
+COOLIFY_KEY_PATH="$(vm_ssh "$PLATFORM_CONTROL_IP" 'sudo cat /root/.hs-localhost-key-path' </dev/null)"
+COOLIFY_PUBKEY="$(vm_ssh "$PLATFORM_CONTROL_IP" 'sudo cat /root/.hs-localhost-key.pub' </dev/null)"
+[[ "$COOLIFY_KEY_PATH" =~ ^/data/coolify/ssh/keys/ssh_key@[A-Za-z0-9]+$ ]] || die "Unexpected Coolify key path from the control VM: '$COOLIFY_KEY_PATH'"
+[[ "$COOLIFY_PUBKEY" =~ ^ssh-ed25519\ [A-Za-z0-9+/=]+$ ]] || die "Could not read Coolify's SSH public key from the control VM."
 
 # ---------------------------------------------------------------- apps VM
 VM_ID="${HS_ID_PLATFORM_APPS:-$(next_id)}"
@@ -133,7 +135,7 @@ conf_set ID_PLATFORM_APPS "$APPS_ID"
 
 # ---------------------------------------------------------------- check the trust between the two
 msg_info "Checking that Coolify can log into the apps VM"
-probe="$(vm_ssh "$PLATFORM_CONTROL_IP" "sudo ssh -i /data/coolify/ssh/keys/id.root@host.docker.internal -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=8 -o LogLevel=ERROR root@${PLATFORM_APPS_IP} 'echo hs-ok'" </dev/null 2>&1 || true)"
+probe="$(vm_ssh "$PLATFORM_CONTROL_IP" "sudo ssh -i ${COOLIFY_KEY_PATH} -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=8 -o LogLevel=ERROR root@${PLATFORM_APPS_IP} 'echo hs-ok'" </dev/null 2>&1 || true)"
 if [[ "$probe" == *hs-ok* ]]; then
   msg_ok "Coolify's key can log into the apps VM as root"
 else

@@ -63,10 +63,22 @@ for _ in $(seq 1 30); do
   sleep 2
 done
 [[ "$code" == "200" ]] || fail "The Coolify dashboard did not answer on port 8000 (HTTP ${code}). Try: docker logs coolify"
-key=/data/coolify/ssh/keys/id.root@host.docker.internal
-if [[ ! -f "$key" ]]; then
+# Coolify imports the key it uses for its own (localhost) server into its database and keeps it as a file
+# named ssh_key@<id>. Right after the install it is the only one. Its public half must be authorized for root
+# here (the installer does that), and it is what the apps VM has to trust.
+mapfile -t keys < <(find /data/coolify/ssh/keys -maxdepth 1 -type f -name 'ssh_key@*' ! -name '*.lock' ! -name '*.pub' | sort)
+if ((${#keys[@]} != 1)); then
   echo "--- /data/coolify/ssh/keys ---" >&2
   ls -la /data/coolify/ssh/keys >&2 || true
-  fail "Coolify's localhost SSH key was not found at ${key}."
+  fail "Expected exactly one Coolify SSH key, found ${#keys[@]}."
 fi
+key="${keys[0]}"
+pub="$(ssh-keygen -y -f "$key" | awk '{print $1" "$2}')"
+blob="$(awk '{print $2}' <<<"$pub")"
+[[ -n "$blob" ]] || fail "Could not read the public key for ${key}."
+grep -qF -- "$blob" /root/.ssh/authorized_keys ||
+  fail "Coolify's key is not authorized for root on this VM, so Coolify could not manage it over SSH."
+( umask 077
+  printf '%s\n' "$key" >/root/.hs-localhost-key-path
+  printf '%s\n' "$pub" >/root/.hs-localhost-key.pub )
 msg "Coolify is running"
