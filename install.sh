@@ -10,8 +10,8 @@ HS_REF="${HS_REF:-main}"
 HS_RAW="${HS_RAW:-https://raw.githubusercontent.com/r0aringthunder/home-server/${HS_REF}}"
 FILES=(
   lib/common.sh
-  ct/adguard.sh ct/edge.sh ct/garage.sh
-  install/adguard-install.sh install/edge-install.sh install/garage-install.sh
+  ct/adguard.sh ct/edge.sh ct/garage.sh ct/garage-webui.sh
+  install/adguard-install.sh install/edge-install.sh install/garage-install.sh install/garage-webui-install.sh
 )
 
 # Use the local checkout when there is one, otherwise download everything into a temp dir.
@@ -41,9 +41,10 @@ Each step asks only what it needs." 18 74 6 \
       adguard "AdGuard Home (DNS) only" \
       garage  "Garage S3 object storage only" \
       edge    "Edge only: Traefik + cloudflared + Tailscale" \
+      webui   "Garage web UI (optional, LAN only; after Garage + Edge)" \
       quit    "Exit" 3>&1 1>&2 2>&3)" || exit 0
   else
-    echo "Usage: install.sh {all|adguard|garage|edge}" >&2
+    echo "Usage: install.sh {all|adguard|garage|edge|webui}" >&2
     exit 1
   fi
 fi
@@ -51,6 +52,7 @@ fi
 case "$choice" in
   all) run adguard; run garage; run edge ;;
   adguard | garage | edge) run "$choice" ;;
+  webui) run garage-webui ;;
   quit) exit 0 ;;
-  *) echo "Unknown choice: $choice (use all, adguard, garage or edge)" >&2; exit 1 ;;
+  *) echo "Unknown choice: $choice (use all, adguard, garage, edge or webui)" >&2; exit 1 ;;
 esac
