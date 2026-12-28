@@ -112,7 +112,8 @@ if ! $G status >/dev/null 2>&1; then
   exit 1
 fi
 
-node_id="$($G status | awk '/^[0-9a-f]{16}/{print $1; exit}')"
+# Portable awk (Debian's mawk has no {n} repetition): the node ID is a 16-character hex first column.
+node_id="$($G status | awk 'length($1)==16 && $1 ~ /^[0-9a-f]+$/ {print $1; exit}')"
 [[ -n "$node_id" ]] || { echo " ✘ could not read the node ID from 'garage status':" >&2; $G status >&2; exit 1; }
 
 msg "Applying single-node layout (node ${node_id})"
