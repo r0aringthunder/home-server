@@ -6,6 +6,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: ShellCheck
-        run: shellcheck install.sh lib/*.sh ct/*.sh install/*.sh
+        run: shellcheck -x -P SCRIPTDIR install.sh lib/*.sh ct/*.sh install/*.sh
       - name: bash -n
         run: for f in install.sh lib/*.sh ct/*.sh install/*.sh; do bash -n "$f"; done
