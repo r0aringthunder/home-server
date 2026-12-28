@@ -21,6 +21,7 @@ interactive() { [[ "$HS_INTERACTIVE" == "1" ]]; }
 
 HS_WORK="$(mktemp -d)"
 HS_CT_CREATED=""
+HS_VM_CREATED=""   # space-separated VM ids created by this run
 hs_on_exit() {
   local rc=$?
   rm -rf "$HS_WORK"
@@ -28,6 +29,13 @@ hs_on_exit() {
     msg_err "Setup failed. Container $HS_CT_CREATED was left in place for debugging."
     echo "   Inspect:  pct enter $HS_CT_CREATED"
     echo "   Remove:   pct stop $HS_CT_CREATED; pct destroy $HS_CT_CREATED --purge"
+  fi
+  if ((rc != 0)) && [[ -n "${HS_VM_CREATED// /}" ]]; then
+    local id
+    msg_err "Setup failed. These VMs were left in place for debugging:${HS_VM_CREATED}"
+    for id in $HS_VM_CREATED; do
+      echo "   Remove VM $id:  qm stop $id; qm destroy $id --purge"
+    done
   fi
 }
 trap hs_on_exit EXIT

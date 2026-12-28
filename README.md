@@ -7,6 +7,7 @@ A guided installer that turns a Proxmox VE node into a small, secure home server
 | **adguard** | [AdGuard Home](https://github.com/AdguardTeam/AdGuardHome) | Network-wide DNS + ad blocking, and the *split-horizon* rewrites that send your names to the edge |
 | **edge** | [Traefik](https://traefik.io), [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/), [Tailscale](https://tailscale.com) | Trusted HTTPS for LAN names, the public Cloudflare Tunnel, and remote access to your LAN |
 | **garage** | [Garage](https://garagehq.deuxfleurs.fr) | A small S3-compatible object store |
+| *(optional)* platform | [Coolify](https://coolify.io) in two Debian VMs | Run your and your friends' web apps (Heroku-style). [Details](docs/PLATFORM.md) |
 | *(optional)* web UI | [garage-webui](https://github.com/khairul169/garage-webui) in the garage LXC | Manage buckets and keys from a browser, LAN only. [Details](docs/GARAGE-WEBUI.md) |
 
 Nothing uses Docker: every service is a native binary or apt package, installed from its official source with checksums verified where the project publishes them.
