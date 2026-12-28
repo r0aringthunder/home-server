@@ -31,6 +31,27 @@ msg "Installing prerequisites"
 apt-get update -qq
 apt-get install -y -qq ca-certificates curl gnupg tar jq openssl dnsutils iproute2 >/dev/null
 
+# ------------------------------------------------------------------ DNS pre-flight (warnings only)
+# Look at the public DNS for things that break DNS-01 certificate issuance. Uses 1.1.1.1 directly so
+# the LAN's own rewrites are ignored.
+msg "Checking public DNS for ACME problems"
+for zone_name in "${HOME_SUB}.${DOMAIN}" "${S3_HOST}"; do
+  chal="_acme-challenge.${zone_name}"
+  cname="$(dig +short +time=3 +tries=2 @1.1.1.1 CNAME "$chal" 2>/dev/null | head -1 || true)"
+  if [[ -n "$cname" ]]; then
+    probe="hs-probe-${RANDOM}.${zone_name}"
+    if [[ -n "$(dig +short +time=3 +tries=2 @1.1.1.1 CNAME "$probe" 2>/dev/null | head -1 || true)" ]]; then
+      warn "A wildcard CNAME covers ${chal} (-> ${cname}). It also makes your internal names resolve publicly; delete it in Cloudflare unless something needs it. CNAME following is disabled for certificates, so issuance should still work."
+    else
+      warn "${chal} is a CNAME (-> ${cname}). Certificates need a TXT record at that exact name, so delete the CNAME in Cloudflare or issuance will fail."
+    fi
+  fi
+  stale="$(dig +short +time=3 +tries=2 @1.1.1.1 TXT "$chal" 2>/dev/null | grep -c '^"' || true)"
+  if [[ "${stale:-0}" -gt 0 ]]; then
+    warn "${stale} leftover TXT record(s) already exist at ${chal}. If certificates fail with 'identical record already exists' (81058), delete them in Cloudflare (docs/TROUBLESHOOTING.md)."
+  fi
+done
+
 # ------------------------------------------------------------------ Traefik
 msg "Installing Traefik"
 TRAEFIK_VERSION="${TRAEFIK_VERSION:-}"
@@ -62,6 +83,10 @@ chmod 600 /etc/traefik/acme/acme.json
   {
     echo "CF_DNS_API_TOKEN=${CF_DNS_API_TOKEN}"
     echo "CF_ZONE_API_TOKEN=${CF_DNS_API_TOKEN}"
+    # Do not follow CNAMEs when placing DNS-01 challenge records. A CNAME on _acme-challenge (or a
+    # wildcard like *.home) would otherwise redirect the TXT records to another name, where they
+    # cannot be cleaned up and block every retry ("81058: An identical record already exists").
+    echo "LEGO_DISABLE_CNAME_SUPPORT=true"
   } >/etc/traefik/traefik.env )
 chmod 600 /etc/traefik/traefik.env
 
