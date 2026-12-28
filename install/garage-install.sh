@@ -4,6 +4,8 @@
 # License: MIT
 set -Eeuo pipefail
 export DEBIAN_FRONTEND=noninteractive
+# pct exec starts with a minimal PATH that omits /usr/local/bin and /usr/local/sbin.
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 trap 'echo " ✘ install failed at line $LINENO" >&2' ERR
 
 # shellcheck disable=SC1091
@@ -93,7 +95,7 @@ EOF
 systemctl daemon-reload
 systemctl enable --now garage >/dev/null 2>&1
 
-G="garage -c /etc/garage/garage.toml"
+G="/usr/local/bin/garage -c /etc/garage/garage.toml"
 msg "Waiting for Garage to start"
 for _ in $(seq 1 30); do
   $G status >/dev/null 2>&1 && break

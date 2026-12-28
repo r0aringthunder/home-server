@@ -4,6 +4,8 @@
 # HTTP API, and adds the split-horizon DNS rewrites. License: MIT
 set -Eeuo pipefail
 export DEBIAN_FRONTEND=noninteractive
+# pct exec starts with a minimal PATH that omits /usr/local/bin and /usr/local/sbin.
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 trap 'echo " ✘ install failed at line $LINENO" >&2' ERR
 
 # shellcheck disable=SC1091
