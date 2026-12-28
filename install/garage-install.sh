@@ -97,7 +97,16 @@ for _ in $(seq 1 30); do
   $G status >/dev/null 2>&1 && break
   sleep 2
 done
-$G status >/dev/null 2>&1 || { echo " ✘ Garage did not start; see: journalctl -u garage -n 50" >&2; exit 1; }
+if ! $G status >/dev/null 2>&1; then
+  echo " ✘ Garage did not start." >&2
+  echo "--- systemctl status garage ---" >&2
+  systemctl status garage --no-pager -n 5 2>&1 | head -12 >&2 || true
+  echo "--- journalctl -u garage ---" >&2
+  journalctl -u garage -n 30 --no-pager >&2 || true
+  echo "--- garage status (CLI error) ---" >&2
+  $G status 2>&1 | tail -5 >&2 || true
+  exit 1
+fi
 
 node_id="$($G status | awk '/^[0-9a-f]{16}/{print $1; exit}')"
 [[ -n "$node_id" ]] || { echo " ✘ could not read the node ID from 'garage status':" >&2; $G status >&2; exit 1; }
