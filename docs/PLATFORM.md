@@ -25,6 +25,24 @@ It needs a Proxmox host with roughly 10 GB of free RAM and 110 GB of disk for th
 * Installs Docker on the apps VM, limits container log size, and lets **only Coolify's key, only from the control VM's address,** log into it as root.
 * Turns on automatic security updates on both VMs.
 
+## Names: `infra.home.<domain>` for you, `infra.<domain>` for friends
+
+* **Admin (LAN only): `https://infra.home.<domain>`.** The installer adds this route to the edge container. It uses the same wildcard certificate and AdGuard rewrite as your other `*.home` names, so nothing else is needed. It is not reachable from the internet.
+* **Friends (public): `https://infra.<domain>`.** This is a manual Cloudflare step. In your existing tunnel (Zero Trust → Networks → Tunnels → the edge tunnel → Published application routes) add hostname `infra.<domain>` with service `http://<control-ip>:8000`. Cloudflare creates the DNS record.
+
+Friends log into the **same Coolify** as you, so the public name exposes the login page of a root-level admin tool. Do both of these before telling anyone the address:
+
+1. **Put Cloudflare Access in front of it** (Zero Trust → Access → Applications → self-hosted, hostname `infra.<domain>`, policy: allow only your friends' email addresses, one-time PIN). Strangers then never see Coolify's login page. This is free for up to 50 users.
+2. **Turn on two-factor authentication** for your admin account in Coolify (Profile) and ask friends to do the same.
+
+Leave Coolify's own "Instance's Domain" setting empty. Setting it makes Coolify configure its own proxy for that name, which isn't needed here (the edge and Cloudflare already do that). Untested: whether Coolify's live updates and web terminal (ports 6001 and 6002, websockets) work through these names. Core pages should; report anything that doesn't.
+
+If you installed before this section existed, add the LAN route by hand on the Proxmox host:
+
+```bash
+pct exec <edge-id> -- bash -c 'echo "infra.home.<domain> http://<control-ip>:8000" >> /etc/home-server/services.conf; home-sync'
+```
+
 ## 1. After the install: add the apps VM as a server
 
 Open `http://<control-ip>:8000` and sign in with the admin email and password you chose. Then, following [Coolify's "Add Server" guide](https://coolify.io/docs/core/infrastructure/servers/add-server):

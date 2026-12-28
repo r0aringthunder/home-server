@@ -142,9 +142,29 @@ else
   msg_warn "Coolify's key could not log into the apps VM yet (${probe:-no output}). See docs/TROUBLESHOOTING.md"
 fi
 
+# ---------------------------------------------------------------- LAN name for the dashboard (admin)
+INFRA_HOST="infra.${HOME_SUB}.${DOMAIN}"
+INFRA_URL=""
+running() { [[ "$(pct status "$1" 2>/dev/null || true)" == *running* ]]; }
+if [[ -n "${ID_EDGE:-}" ]] && running "$ID_EDGE"; then
+  msg_info "Adding ${INFRA_HOST} to the edge container"
+  # shellcheck disable=SC2016  # $1/$2 must expand inside the container's shell, not here
+  if pct exec "$ID_EDGE" -- bash -c '
+    grep -qF -- "$1 " /etc/home-server/services.conf || printf "%s %s\n" "$1" "$2" >>/etc/home-server/services.conf
+    /usr/local/sbin/home-sync' _ "$INFRA_HOST" "http://${PLATFORM_CONTROL_IP}:8000"; then
+    INFRA_URL="https://${INFRA_HOST}"
+  else
+    msg_warn "Could not add the route to the edge container."
+  fi
+else
+  msg_warn "The edge container is not running, so ${INFRA_HOST} was not set up. Add this line to /etc/home-server/services.conf on it, then run home-sync:"
+  echo "   ${INFRA_HOST} http://${PLATFORM_CONTROL_IP}:8000"
+fi
+
 echo
 msg_ok "Platform installed: Coolify control VM $CONTROL_ID, apps VM $APPS_ID"
-echo "   Dashboard:  http://${PLATFORM_CONTROL_IP}:8000   (log in with ${COOLIFY_ADMIN_EMAIL})"
+echo "   Dashboard:  ${INFRA_URL:-http://${PLATFORM_CONTROL_IP}:8000}   (log in with ${COOLIFY_ADMIN_EMAIL})"
+echo "   Fallback:   http://${PLATFORM_CONTROL_IP}:8000"
 echo "   Next:       add the apps VM as a server in Coolify (docs/PLATFORM.md, step 1)"
 echo "   Admin SSH:  ssh -i ${HS_SSH_KEY} ${VM_USER}@${PLATFORM_CONTROL_IP}   (and @${PLATFORM_APPS_IP})"
 echo "   Remove:     qm stop <id>; qm destroy <id> --purge   (ids ${CONTROL_ID} and ${APPS_ID})"
