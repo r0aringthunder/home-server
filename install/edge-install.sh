@@ -148,6 +148,8 @@ cat >/usr/local/sbin/home-sync <<'SYNC'
 #   format:  <hostname> <upstream-url> [insecure] [rewrite-host]
 #     insecure      do not verify the upstream's TLS certificate (self-signed Proxmox, router, ...)
 #     rewrite-host  send the upstream's own address as the Host header (some routers refuse unknown hosts)
+# Routers deliberately have NO tls section: the websecure entrypoint's tls settings (certResolver +
+# domains in traefik.yml) only apply to routers that don't define their own.
 set -Eeuo pipefail
 CONF="${HS_SERVICES_CONF:-/etc/home-server/services.conf}"
 OUT="${HS_DYNAMIC_OUT:-/etc/traefik/dynamic/services.yml}"
@@ -174,7 +176,6 @@ while read -r host url opts; do
       entryPoints:
         - websecure
       service: ${name}
-      tls: {}
 "
   services+="    ${name}:
       loadBalancer:
