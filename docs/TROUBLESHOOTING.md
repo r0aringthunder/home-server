@@ -32,12 +32,6 @@ pct exec <garage-id>  -- journalctl -u garage -n 50 --no-pager
 
 **Garage: lost the access key.** The secret is only shown once. Create a new key inside the Garage container: `garage -c /etc/garage/garage.toml key create <name>` and grant it a bucket with `garage ... bucket allow --read --write --owner <bucket> --key <name>`.
 
-**Platform: a VM never accepts SSH.** The installer waits five minutes. Open the VM's console in Proxmox (or `qm terminal <id>`) and check `cloud-init status` and `ip a`. Usual causes: the chosen address is wrong for your network, or the bridge name is wrong. Remove the VM (`qm stop <id>; qm destroy <id> --purge`) and run the platform step again.
-
-**Platform: "Coolify's key could not log into the apps VM".** On the apps VM, `/root/.ssh/authorized_keys` should hold a line beginning `from="<control-ip>"` followed by an `ssh-ed25519` key, and `sshd -T | grep permitrootlogin` should say `prohibit-password`. If Coolify reaches the apps VM from another address (for example a second network), change or remove the `from=` part. You can also use the key-generation alternative in [PLATFORM.md](PLATFORM.md).
-
-**Platform: the Coolify installer reports the admin account was not created.** The most common reason is a password that appears in a known data breach, which Coolify refuses even when it passes the local checks. Registration may be open until it is fixed, so do not leave the dashboard unattended: on the control VM re-run the installer with a different password (see Coolify's "Root user" docs), or remove the VMs and run the platform step again.
-
 **Garage web UI shows no data or errors.** It was last updated for Garage 2.0, so it may not match every Garage version. Check `pct exec <garage-id> -- journalctl -u garage-webui -n 50 --no-pager`. The UI is optional and can be removed (see [GARAGE-WEBUI.md](GARAGE-WEBUI.md)); the `garage` command line manages everything without it.
 
 **Garage data lives on the container's disk.** Grow it with `pct resize <id> rootfs +50G`. Back up the container (or at least `/var/lib/garage`) with Proxmox's backup tools; there is no replication on a single node.
